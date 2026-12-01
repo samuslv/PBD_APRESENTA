@@ -81,7 +81,7 @@ public class SistemaAgencia {
         System.out.println("06. Pesquisar dados usando 02 TABELAS (Venda + Cliente)");
         System.out.println("07. Pesquisar dados usando 03 TABELAS (Venda + Cliente + Destino)");
         System.out.println("08. Pesquisar dados usando 04 TABELAS (Relatório Completo)");
-        System.out.println("09. Listar dados usando 03 TABELAS (Listagem Geral)");
+        System.out.println("09. Listar dados usando 04 TABELAS (Listagem Geral)");
         System.out.println("10. Verificar/Testar conexão com o Banco de Dados");
         System.out.println("00. Sair / Finalizar programa");
         System.out.println("========================================================");
@@ -549,78 +549,230 @@ public class SistemaAgencia {
 
     // ==================== 06. PESQUISAR USANDO 2 TABELAS ====================
     private static void pesquisarDuasTabelas() {
-        System.out.print("\nDigite parte do nome do Cliente para buscar suas vendas: ");
-        String nome = sc.nextLine();
+        System.out.println("\n--- Pesquisa em 2 Tabelas (VENDA_VIAGEM + CLIENTE) ---");
+        System.out.println("Escolha por qual tabela/critério deseja filtrar:");
+        System.out.println("1 - Nome do Cliente (Tabela CLIENTE)");
+        System.out.println("2 - CPF do Cliente (Tabela CLIENTE)");
+        System.out.println("3 - Valor Mínimo da Venda (Tabela VENDA_VIAGEM)");
+        System.out.print("Opção de filtro: ");
 
-        String sql = "SELECT v.id_venda, c.id_cliente, c.nome, c.cpf, v.data_viagem, v.valor_total " +
+        int opcaoFiltro;
+        try {
+            opcaoFiltro = Integer.parseInt(sc.nextLine());
+        } catch (NumberFormatException e) {
+            System.out.println("[AVISO] Opção inválida.");
+            return;
+        }
+
+        String condicaoWhere;
+        String mensagemBusca;
+
+        switch (opcaoFiltro) {
+            case 1:
+                condicaoWhere = "c.nome LIKE ?";
+                mensagemBusca = "Digite parte do nome do Cliente: ";
+                break;
+            case 2:
+                condicaoWhere = "c.cpf LIKE ?";
+                mensagemBusca = "Digite parte do CPF do Cliente: ";
+                break;
+            case 3:
+                condicaoWhere = "v.valor_total >= ?";
+                mensagemBusca = "Digite o valor mínimo da venda (ex: 1000): ";
+                break;
+            default:
+                System.out.println("[AVISO] Opção inválida.");
+                return;
+        }
+
+        System.out.print(mensagemBusca);
+        String entrada = sc.nextLine();
+
+        String sql = "SELECT v.id_venda, c.nome AS cliente, c.cpf, v.data_viagem, v.valor_total " +
                      "FROM VENDA_VIAGEM v " +
                      "INNER JOIN CLIENTE c ON v.id_cliente = c.id_cliente " +
-                     "WHERE c.nome LIKE ?";
+                     "WHERE " + condicaoWhere;
 
         try (Connection conn = Conexao.conectar();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, "%" + nome + "%");
-            ResultSet rs = ps.executeQuery();
-            System.out.println("\n--- Pesquisa em 2 Tabelas (VENDA_VIAGEM + CLIENTE) ---");
-            while (rs.next()) {
-                System.out.printf("PK Venda: %d | PK Cliente: %d (%s - CPF: %s) | Data: %s | Valor: R$ %.2f%n",
-                        rs.getInt("id_venda"), rs.getInt("id_cliente"), rs.getString("nome"),
-                        rs.getString("cpf"), rs.getDate("data_viagem"), rs.getDouble("valor_total"));
+
+            if (opcaoFiltro == 3) {
+                ps.setDouble(1, Double.parseDouble(entrada.replace(",", ".")));
+            } else {
+                ps.setString(1, "%" + entrada + "%");
             }
+
+            ResultSet rs = ps.executeQuery();
+            System.out.println("\n--- Resultados da Pesquisa (VENDA_VIAGEM + CLIENTE) ---");
+            boolean encontrou = false;
+            while (rs.next()) {
+                encontrou = true;
+                System.out.printf("PK Venda: %d | Cliente: %s (CPF: %s) | Data: %s | Valor: R$ %.2f%n",
+                        rs.getInt("id_venda"), rs.getString("cliente"), rs.getString("cpf"),
+                        rs.getDate("data_viagem"), rs.getDouble("valor_total"));
+            }
+            if (!encontrou) {
+                System.out.println("Nenhum registro encontrado para esse filtro.");
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("[AVISO] Valor numérico inválido.");
         } catch (SQLException e) {
             System.out.println("[ERRO NA PESQUISA DE 2 TABELAS] " + e.getMessage());
         }
     }
 
     // ==================== 07. PESQUISAR USANDO 3 TABELAS ====================
-    private static void pesquisarTresTabelas() {
-        System.out.print("\nDigite parte da Cidade de destino para buscar vendas e clientes: ");
-        String cidade = sc.nextLine();
-
-        String sql = "SELECT v.id_venda, c.nome AS cliente, d.cidade, d.pais, v.data_viagem, v.valor_total " +
-                     "FROM VENDA_VIAGEM v " +
-                     "INNER JOIN CLIENTE c ON v.id_cliente = c.id_cliente " +
-                     "INNER JOIN DESTINO d ON v.id_destino = d.id_destino " +
-                     "WHERE d.cidade LIKE ?";
-
-        try (Connection conn = Conexao.conectar();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, "%" + cidade + "%");
-            ResultSet rs = ps.executeQuery();
+        private static void pesquisarTresTabelas() {
             System.out.println("\n--- Pesquisa em 3 Tabelas (VENDA_VIAGEM + CLIENTE + DESTINO) ---");
-            while (rs.next()) {
-                System.out.printf("PK Venda: %d | Cliente: %s | Destino: %s (%s) | Data: %s | Valor: R$ %.2f%n",
-                        rs.getInt("id_venda"), rs.getString("cliente"), rs.getString("cidade"),
-                        rs.getString("pais"), rs.getDate("data_viagem"), rs.getDouble("valor_total"));
+            System.out.println("Escolha por qual tabela/critério deseja filtrar:");
+            System.out.println("1 - Nome do Cliente (Tabela CLIENTE)");
+            System.out.println("2 - Cidade de Destino (Tabela DESTINO)");
+            System.out.println("3 - Valor Mínimo da Venda (Tabela VENDA_VIAGEM)");
+            System.out.print("Opção de filtro: ");
+
+            int opcaoFiltro;
+            try {
+                opcaoFiltro = Integer.parseInt(sc.nextLine());
+            } catch (NumberFormatException e) {
+                System.out.println("[AVISO] Opção inválida. Digite 1, 2 ou 3.");
+                return;
             }
-        } catch (SQLException e) {
-            System.out.println("[ERRO NA PESQUISA DE 3 TABELAS] " + e.getMessage());
+
+            String condicaoWhere;
+            String mensagemBusca;
+
+            switch (opcaoFiltro) {
+                case 1:
+                    condicaoWhere = "c.nome LIKE ?";
+                    mensagemBusca = "Digite parte do nome do Cliente: ";
+                    break;
+                case 2:
+                    condicaoWhere = "d.cidade LIKE ?";
+                    mensagemBusca = "Digite parte da Cidade de destino: ";
+                    break;
+                case 3:
+                    condicaoWhere = "v.valor_total >= ?";
+                    mensagemBusca = "Digite o valor mínimo da venda (ex: 1000): ";
+                    break;
+                default:
+                    System.out.println("[AVISO] Opção inválida.");
+                    return;
+            }
+
+            System.out.print(mensagemBusca);
+            String entrada = sc.nextLine();
+
+            String sql = "SELECT v.id_venda, c.nome AS cliente, d.cidade, d.pais, v.data_viagem, v.valor_total " +
+                        "FROM VENDA_VIAGEM v " +
+                        "INNER JOIN CLIENTE c ON v.id_cliente = c.id_cliente " +
+                        "INNER JOIN DESTINO d ON v.id_destino = d.id_destino " +
+                        "WHERE " + condicaoWhere;
+
+            try (Connection conn = Conexao.conectar();
+                PreparedStatement ps = conn.prepareStatement(sql)) {
+
+                if (opcaoFiltro == 3) {
+                    ps.setDouble(1, Double.parseDouble(entrada.replace(",", ".")));
+                } else {
+                    ps.setString(1, "%" + entrada + "%");
+                }
+
+                ResultSet rs = ps.executeQuery();
+                System.out.println("\n--- Resultados da Pesquisa (VENDA_VIAGEM + CLIENTE + DESTINO) ---");
+                boolean encontrou = false;
+                while (rs.next()) {
+                    encontrou = true;
+                    System.out.printf("PK Venda: %d | Cliente: %s | Destino: %s (%s) | Data: %s | Valor: R$ %.2f%n",
+                            rs.getInt("id_venda"), rs.getString("cliente"), rs.getString("cidade"),
+                            rs.getString("pais"), rs.getDate("data_viagem"), rs.getDouble("valor_total"));
+                }
+                if (!encontrou) {
+                    System.out.println("Nenhum registro encontrado para esse filtro.");
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("[AVISO] Valor numérico inválido.");
+            } catch (SQLException e) {
+                System.out.println("[ERRO NA PESQUISA DE 3 TABELAS] " + e.getMessage());
+            }
         }
-    }
 
     // ==================== 08. PESQUISAR USANDO 4 TABELAS ====================
     private static void pesquisarQuatroTabelas() {
-        System.out.print("\nDigite parte do nome do Pacote (ou deixe vazio para ver todos): ");
-        String pacote = sc.nextLine();
+        System.out.println("\n--- Pesquisa em 4 Tabelas (VENDA_VIAGEM + CLIENTE + DESTINO + PACOTE) ---");
+        System.out.println("Escolha por qual tabela/critério deseja filtrar:");
+        System.out.println("1 - Nome do Cliente (Tabela CLIENTE)");
+        System.out.println("2 - Cidade de Destino (Tabela DESTINO)");
+        System.out.println("3 - Nome do Pacote (Tabela PACOTE)");
+        System.out.println("4 - Valor Mínimo da Venda (Tabela VENDA_VIAGEM)");
+        System.out.print("Opção de filtro: ");
+
+        int opcaoFiltro;
+        try {
+            opcaoFiltro = Integer.parseInt(sc.nextLine());
+        } catch (NumberFormatException e) {
+            System.out.println("[AVISO] Opção inválida.");
+            return;
+        }
+
+        String condicaoWhere;
+        String mensagemBusca;
+
+        switch (opcaoFiltro) {
+            case 1:
+                condicaoWhere = "c.nome LIKE ?";
+                mensagemBusca = "Digite parte do nome do Cliente (ou Enter para todos): ";
+                break;
+            case 2:
+                condicaoWhere = "d.cidade LIKE ?";
+                mensagemBusca = "Digite parte da Cidade de destino (ou Enter para todos): ";
+                break;
+            case 3:
+                condicaoWhere = "p.nome_pacote LIKE ?";
+                mensagemBusca = "Digite parte do nome do Pacote (ou Enter para todos): ";
+                break;
+            case 4:
+                condicaoWhere = "v.valor_total >= ?";
+                mensagemBusca = "Digite o valor mínimo da venda (ex: 1000): ";
+                break;
+            default:
+                System.out.println("[AVISO] Opção inválida.");
+                return;
+        }
+
+        System.out.print(mensagemBusca);
+        String entrada = sc.nextLine();
 
         String sql = "SELECT v.id_venda, c.nome AS cliente, d.cidade, d.pais, p.nome_pacote, p.tipo_transporte, v.data_viagem, v.valor_total " +
                      "FROM VENDA_VIAGEM v " +
                      "INNER JOIN CLIENTE c ON v.id_cliente = c.id_cliente " +
                      "INNER JOIN DESTINO d ON v.id_destino = d.id_destino " +
                      "INNER JOIN PACOTE p ON v.id_pacote = p.id_pacote " +
-                     "WHERE p.nome_pacote LIKE ?";
+                     "WHERE " + condicaoWhere;
 
         try (Connection conn = Conexao.conectar();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, "%" + pacote + "%");
+
+            if (opcaoFiltro == 4) {
+                ps.setDouble(1, Double.parseDouble(entrada.replace(",", ".")));
+            } else {
+                ps.setString(1, "%" + entrada + "%");
+            }
+
             ResultSet rs = ps.executeQuery();
-            System.out.println("\n--- Pesquisa em 4 Tabelas (VENDA + CLIENTE + DESTINO + PACOTE) ---");
+            System.out.println("\n--- Resultados da Pesquisa (4 Tabelas Completas) ---");
+            boolean encontrou = false;
             while (rs.next()) {
-                System.out.printf("PK Venda: %d | Cliente: %s | Destino: %s/%s | Pacote: %s (%s) | Data: %s | Valor: R$ %.2f%n",
+                encontrou = true;
+                System.out.printf("PK Venda: %d | Cliente: %s | Destino: %s (%s) | Pacote: %s (%s) | Data: %s | Valor: R$ %.2f%n",
                         rs.getInt("id_venda"), rs.getString("cliente"), rs.getString("cidade"),
                         rs.getString("pais"), rs.getString("nome_pacote"), rs.getString("tipo_transporte"),
                         rs.getDate("data_viagem"), rs.getDouble("valor_total"));
             }
+            if (!encontrou) {
+                System.out.println("Nenhum registro encontrado para esse filtro.");
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("[AVISO] Valor numérico inválido.");
         } catch (SQLException e) {
             System.out.println("[ERRO NA PESQUISA DE 4 TABELAS] " + e.getMessage());
         }
